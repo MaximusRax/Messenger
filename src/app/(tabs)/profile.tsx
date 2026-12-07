@@ -2,6 +2,7 @@ import { dummyUserProfile } from "@/assets/assets";
 import { Colors } from "@/assets/constants/Colors";
 import { styles } from "@/assets/styles/ProfileScreen.styles";
 import Avatar from "@/components/Avatar";
+import { api, useApp } from "@/context/AppContext";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
@@ -18,17 +19,22 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const profile = () => {
-  const { auth } = { auth: { user: dummyUserProfile } };
+  // const { auth } = { auth: { user: dummyUserProfile } };
+
+  const { auth, logout, updateUser } = useApp();
 
   const user = auth.user;
   const [editMode, setEditMode] = useState(false);
   const [profileName, setProfileName] = useState(auth.user?.name || "");
-  const [profileHandle, setProfileHandle] = useState(auth.user.handle || "");
-  const [profileBio, setProfileBio] = useState(auth.user.bio || "");
+  const [profileHandle, setProfileHandle] = useState(auth.user?.handle || "");
+  const [profileBio, setProfileBio] = useState(auth.user?.bio || "");
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [savedAvatar, setSavedAvatar] = useState<string | null>(
+    user?.avatar || null,
+  );
 
-  const displayAvatar = avatarUri || user?.avatar;
+  const displayAvatar = avatarUri || savedAvatar || user?.avatar;
 
   const pickAvatar = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -51,11 +57,38 @@ const profile = () => {
   };
   const saveProfile = async () => {
     setLoading(true);
-    setTimeout(() => {
-      setEditMode(false);
-      setAvatarUri(null);
-      setLoading(false);
-    }, 2000);
+    // setTimeout(() => {
+    //   setEditMode(false);
+    //   setAvatarUri(null);
+    //   setLoading(false);
+    // }, 2000);
+    try {
+      const formData = new FormData();
+      formData.append("name", profileName);
+      formData.append("handle", profileHandle);
+      formData.append("bio", profileBio);
+      if (avatarUri)
+        formData.append("avatar", {
+          uri: avatarUri,
+          type: "iamge/jpeg",
+          name: "avatar.jpg",
+        } as any);
+      const { data } = await api.put("/api/users/profile", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      if (data.success) {
+        await updateUser(data.user);
+        if (data.user.avatar) setSavedAvatar(data.user.avatar);
+        Alert.alert("Success", "Profile Updated!");
+        setEditMode(false);
+        setAvatarUri(null);
+      }
+    } catch (error: any) {
+      Alert.alert(
+        "Error ",
+        error.message.data.message || "Failed to update profile",
+      );
+    }
   };
   const handleLogout = async () => {
     Alert.alert("Sign Out", "Are you sure you want to sign out?", [
@@ -63,8 +96,22 @@ const profile = () => {
         text: "Cancel",
         style: "cancel",
       },
-      { text: "Sign Out", style: "destructive", onPress: () => {} },
+      { text: "Sign Out", style: "destructive", onPress: logout },
     ]);
+  };
+  const getUser = async () => {
+    try {
+      const { data } = await api.get("/api/users/profile");
+      setProfileName(data.user.name);
+      setProfileHandle(data.user.handle);
+      setProfileBio(data.user.bio);
+      if (data.user.avatar) {
+        setSavedAvatar(data.user.avatar);
+        setAvatarUri(null);
+      }
+    } catch (error: any) {
+      console.error("Error geting user:", error.message);
+    }
   };
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -98,10 +145,10 @@ const profile = () => {
           {!editMode && (
             <View>
               <View style={styles.userInfo}>
-                <Text style={styles.userName}>{user.name}</Text>
-                <Text style={styles.userHandle}>@{user.handle}</Text>
-                <Text style={styles.userEmail}>{user.email}</Text>
-                {user.bio && <Text style={styles.userBio}>{user.bio}</Text>}
+                <Text style={styles.userName}>{profileName}</Text>
+                <Text style={styles.userHandle}>@{profileHandle}</Text>
+                <Text style={styles.userEmail}>{user?.email}</Text>
+                {user?.bio && <Text style={styles.userBio}>{profileBio}</Text>}
               </View>
             </View>
           )}
@@ -169,7 +216,10 @@ const profile = () => {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.cancelBtn}
-              onPress={() => setEditMode(false)}
+              onPress={() => {
+                setEditMode(false);
+                setAvatarUri(null);
+              }}
             >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
