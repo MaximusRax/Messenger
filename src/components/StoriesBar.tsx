@@ -4,9 +4,10 @@ import { styles } from "@/assets/styles/StoriesBar.styles";
 import { UserStory } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, FlatList, Text, TouchableOpacity, View } from "react-native";
 import Avatar from "./Avatar";
+import { api, useApp } from "@/context/AppContext";
 
 interface StoriesBarProps {
   onViewStory: (us: UserStory) => void;
@@ -14,7 +15,12 @@ interface StoriesBarProps {
 
 const StoriesBar = ({ onViewStory }: StoriesBarProps) => {
   const [uploading, setUploading] = useState(false);
-  const { userStories } = { userStories: dummyStoriesData };
+  // const { userStories } = { userStories: dummyStoriesData };
+  const { userStories, fetchStories } = useApp();
+
+  useEffect(() => {
+    fetchStories();
+  }, [fetchStories]);
   const pickAndUpload = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
@@ -40,9 +46,20 @@ const StoriesBar = ({ onViewStory }: StoriesBarProps) => {
     } as any);
 
     setUploading(true);
-    setTimeout(() => {
+    // setTimeout(() => {
+    //   setUploading(false);
+    // }, 2000);
+    try {
+      const { data } = await api.post("/api/stories", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      if (data.success) fetchStories();
+    } catch (error) {
+      Alert.alert("Error", "Failed to post story");
+      console.error(error);
+    } finally {
       setUploading(false);
-    }, 2000);
+    }
   };
 
   return (

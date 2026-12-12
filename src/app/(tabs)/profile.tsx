@@ -86,7 +86,7 @@ const profile = () => {
     } catch (error: any) {
       Alert.alert(
         "Error ",
-        error.message.data.message || "Failed to update profile",
+        error?.message?.data?.message || "Failed to update profile",
       );
     }
   };

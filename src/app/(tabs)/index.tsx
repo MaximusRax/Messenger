@@ -4,34 +4,54 @@ import { styles } from "@/assets/styles/MessagesScreen.styles";
 import ConvoItem from "@/components/ConvoItem";
 import StoriesBar from "@/components/StoriesBar";
 import StoryViewer from "@/components/StoryViewer";
+import { api, useApp } from "@/context/AppContext";
 import { Conversation, UserStory } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    FlatList,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  FlatList,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const MessagesScreen = () => {
-  const [conversation, setConversation] = useState<Conversation[]>([]);
+  // const [conversations, setConversations] = useState<Conversation[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedStory, setSelectedStory] = useState<UserStory | null>(null);
 
+  const {
+    setSelectedConversation,
+    conversations,
+    setConversations,
+    selectedConversation,
+  } = useApp();
+
   const router = useRouter();
 
   const fetchConversations = () => {
-    setLoading(false);
-    setTimeout(() => {
-      setConversation(dummyConversationData as any);
-      setLoading(false);
-    }, 1000);
+    setLoading(true);
+    // setTimeout(() => {
+    //   setConversation(dummyConversationData as any);
+    //   setLoading(false);
+    // }, 1000);
+
+    api
+      .get<{ success: boolean; conversations: Conversation[] }>(
+        "/api/messages/conversations",
+      )
+      .then(({ data }) => {
+        if (data.success) setConversations(data.conversations);
+        setLoading(false);
+      })
+      .catch(() => {
+        setTimeout(fetchConversations, 1000);
+      });
   };
 
   useEffect(() => {
@@ -40,14 +60,15 @@ const MessagesScreen = () => {
 
   const lowerSeach = search.toLowerCase();
   const filtered = search
-    ? conversation.filter(
+    ? conversations.filter(
         (c) =>
           c.participant?.name.toLocaleLowerCase().includes(lowerSeach) ||
           c.participant?.handle.toLowerCase().includes(lowerSeach),
       )
-    : conversation;
+    : conversations;
 
   const openConvo = (c: Conversation) => {
+    setSelectedConversation(c);
     router.push(`/chat/${c._id}`);
   };
 
@@ -57,7 +78,7 @@ const MessagesScreen = () => {
         <Text style={styles.title}>Conversations</Text>
         <View style={styles.headerRight}>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{conversation.length}</Text>
+            <Text style={styles.badgeText}>{conversations.length}</Text>
           </View>
         </View>
       </View>
